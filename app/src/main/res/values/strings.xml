@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZipGrab</string>
+    <string name="loading_message">Starting ZipGrab…</string>
+    <string name="channel_downloads">ZipGrab Downloads</string>
+    <string name="notif_downloading">Downloading videos…</string>
+</resources>

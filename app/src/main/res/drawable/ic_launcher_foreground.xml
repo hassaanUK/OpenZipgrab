@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Zipper / archive box with download arrow in #FFD23F -->
+    <path
+        android:fillColor="#FFD23F"
+        android:pathData="M32,30 L76,30 C79.3,30 82,32.7 82,36 L82,72 C82,75.3 79.3,78 76,78 L32,78 C28.7,78 26,75.3 26,72 L26,36 C26,32.7 28.7,30 32,30 Z" />
+    <path
+        android:fillColor="#17233F"
+        android:pathData="M50,38 L58,38 L58,54 L65,54 L54,67 L43,54 L50,54 Z" />
+    <path
+        android:fillColor="#17233F"
+        android:pathData="M42,69 L66,69 L66,73 L42,73 Z" />
+</vector>
