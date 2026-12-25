@@ -6,10 +6,8 @@ Android APK wrapper for [zipgrab.py](zipgrab.py) ("paste links, get one zip"), b
 
 Both APKs support Android 7.0+ (`minSdk 24`, `targetSdk 35`) on `arm64-v8a` and `x86_64`:
 
-- **Release APK (signed):** [`apks/zipgrab-release.apk`](apks/zipgrab-release.apk)
-- **Debug APK:** [`apks/zipgrab-debug.apk`](apks/zipgrab-debug.apk)
-
-Also attached under **Releases** (`v1.0.0`).
+- **Release APK (signed):** [`apks/zipgrab-release.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-release.apk) (29 MB)
+- **Debug APK:** [`apks/zipgrab-debug.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-debug.apk) (30 MB)
 
 ## Features
 
