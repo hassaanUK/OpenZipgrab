@@ -1,18 +1,19 @@
 # OpenZipgrab
 
-Android APK wrapper for [zipgrab.py](zipgrab.py) ("paste links, get one zip"), built with [Chaquopy](https://chaquo.com/chaquopy/) (Python 3.12) and `yt-dlp`.
+Native Android APK wrapper for [zipgrab.py](zipgrab.py) ("paste links, get one zip"), built with Jetpack Compose (Material 3) and [Chaquopy](https://chaquo.com/chaquopy/) (Python 3.12 + `yt-dlp`).
 
-## Prebuilt APKs
+## Prebuilt APKs (v1.1.0)
 
 Both APKs support Android 7.0+ (`minSdk 24`, `targetSdk 35`) on `arm64-v8a` and `x86_64`:
 
-- **Release APK (signed):** [`apks/zipgrab-release.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-release.apk) (29 MB)
-- **Debug APK:** [`apks/zipgrab-debug.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-debug.apk) (30 MB)
+- **Release APK (signed):** [`apks/zipgrab-release.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-release.apk)
+- **Debug APK:** [`apks/zipgrab-debug.apk`](https://github.com/hassaanUK/OpenZipgrab/raw/main/apks/zipgrab-debug.apk)
 
 ## Features
 
-- Runs the ZipGrab local HTTP server inside the Android app process via Chaquopy Python 3.12 + `yt-dlp[default]`.
-- Hosts the ZipGrab UI in a native Android `WebView` with Android `ACTION_SEND` share-target support (share links directly from other apps into ZipGrab).
+- Native Jetpack Compose Material 3 dark UI with clipboard paste and download FABs, console log toggle, and `ACTION_SEND` share-target support.
+- Full-width `SingleChoiceSegmentedButtonRow` (`2x | 4x | 8x | 16x`, `4x` default) persisted across restarts via `SharedPreferences` and passed to `yt-dlp` as `--concurrent-fragments` (`concurrent_fragment_downloads`).
+- Runs `yt-dlp[default]` (`2026.12.12`) inside the Android app process via Chaquopy Python 3.12.
 - Saves finished `.zip` archives straight to your device's public **Downloads** folder using `MediaStore.Downloads` (Android 10+) or `Environment.DIRECTORY_DOWNLOADS` (Android 7–9), plus a **Share zip** action.
 - Uses a `dataSync` foreground service while downloading so transfers continue smoothly if you switch apps.
 

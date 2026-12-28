@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="zipgrab_bg">#141414</color>
+    <color name="zipgrab_blue">#1557B0</color>
     <color name="zipgrab_navy">#17233F</color>
     <color name="zipgrab_yellow">#FFD23F</color>
-    <color name="zipgrab_text">#F2F5FF</color>
+    <color name="zipgrab_text">#EEEEEE</color>
 </resources>

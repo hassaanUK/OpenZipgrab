@@ -12,7 +12,7 @@ public class ZipGrabApplication extends PyApplication {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        ServerManager.startAsync(this);
+        ZipGrabEngine.INSTANCE.initAsync(this);
     }
 
     private void createNotificationChannel() {

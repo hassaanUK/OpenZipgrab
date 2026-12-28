@@ -26,6 +26,7 @@ state = {
     "log": [],
     "pct": 0,
     "saved": False,
+    "concurrent_fragments": 4,
 }
 
 
@@ -51,9 +52,37 @@ def _notify_progress(text, force=False):
             pass
 
 
-def download(urls):
-    failed = 0
+def _normalize_fragments(value):
     try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return 4
+    return n if n in (2, 4, 8, 16) else max(1, min(32, n))
+
+
+def configure(bridge=None):
+    global BRIDGE, OUT
+    BRIDGE = bridge
+    if bridge is not None:
+        tmp_dir = str(bridge.getTempDir())
+        cache_dir = str(bridge.getCacheDir())
+        staging_dir = str(bridge.getStagingDir())
+        os.environ["TMPDIR"] = tmp_dir
+        os.environ["XDG_CACHE_HOME"] = cache_dir
+        tempfile.tempdir = tmp_dir
+        OUT = Path(staging_dir)
+
+
+def get_state_json():
+    with _STATE_LOCK:
+        return json.dumps(state)
+
+
+def download(urls, concurrent_fragments=4):
+    failed = 0
+    cf = _normalize_fragments(concurrent_fragments)
+    try:
+        log(f"Starting download of {len(urls)} link(s) with --concurrent-fragments {cf}")
         with tempfile.TemporaryDirectory() as tmp:
             for i, url in enumerate(urls, 1):
                 start = time.time()
@@ -81,7 +110,7 @@ def download(urls):
                 opts = {
                     "outtmpl": f"{tmp}/{i:02d} - %(title).80s.%(ext)s",
                     "format": "bv*+ba/b" if shutil.which("ffmpeg") else "b",
-                    "concurrent_fragment_downloads": 4,
+                    "concurrent_fragment_downloads": cf,
                     "noplaylist": True,
                     "progress_hooks": [hook],
                     "logger": Logger(),
@@ -132,44 +161,33 @@ def download(urls):
                 pass
 
 
-PAGE = """<!doctype html><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>ZipGrab</title>
-<style>
-body{font:16px system-ui;background:#17233f;color:#f2f5ff;max-width:640px;margin:auto;padding:24px 24px 80px}
-h1{font-size:2.4rem;margin:0 0 16px}
-textarea{box-sizing:border-box;width:100%;height:170px;padding:12px;border:0;border-radius:6px;font:inherit;background:#fff;color:#111}
-button{background:#ffd23f;color:#17233f;border:0;border-radius:6px;padding:12px 20px;font:600 1rem system-ui;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button:disabled{opacity:.55;cursor:default}
-button.sec{background:#29395f;color:#f2f5ff;margin-left:8px}
-progress{width:100%;height:14px;accent-color:#ffd23f}
-#t{position:fixed;right:16px;bottom:16px}
-pre{background:#000;color:#9f9;padding:12px;height:260px;overflow:auto;white-space:pre-wrap;border-radius:6px}
-</style>
-<h1>ZipGrab</h1>
-<textarea id="u" placeholder="One video link per line"></textarea>
-<p><button id="go">Download zip</button><button id="sh" class="sec" hidden>Share zip</button></p>
-<p id="s" role="status"></p><progress id="p" max="100" value="0"></progress>
-<pre id="c" hidden></pre>
-<button id="t" aria-label="Show console">&gt;_</button>
-<script>
-go.onclick = async () => {
-  const r = await fetch('/start', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify(u.value.split(/\\s+/).filter(Boolean))});
-  if (!r.ok) alert(await r.text());
-};
-sh.onclick = () => { if (window.AndroidZipGrab) window.AndroidZipGrab.shareLastZip(); };
-t.onclick = () => c.hidden = !c.hidden;
-async function poll() {
-  try {
-    const d = await (await fetch('/status')).json();
-    s.textContent = d.simple; p.value = d.pct; go.disabled = d.busy;
-    sh.hidden = !(d.saved && !d.busy && window.AndroidZipGrab);
-    c.textContent = 'Live status: ' + d.live + '\\n\\n' + d.log.join('\\n');
-  } catch (e) {}
-}
-poll();
-setInterval(poll, 700);
-</script>"""
+def start_download_json(urls_json, concurrent_fragments=4):
+    try:
+        raw = json.loads(urls_json)
+    except Exception:
+        return "Invalid link input."
+    if not isinstance(raw, list):
+        return "Invalid link input."
+    urls = [x for x in raw if isinstance(x, str) and x.startswith(("https://", "http://"))]
+    cf = _normalize_fragments(concurrent_fragments)
+    with _STATE_LOCK:
+        if not urls or state["busy"]:
+            return "Paste at least one link, or wait for the current zip."
+        state.update(
+            busy=True,
+            pct=0,
+            log=[],
+            simple="Starting",
+            saved=False,
+            concurrent_fragments=cf,
+        )
+    if BRIDGE is not None:
+        try:
+            BRIDGE.setDownloadBusy(True, "Starting…")
+        except Exception:
+            pass
+    threading.Thread(target=download, args=(urls, cf), daemon=True).start()
+    return ""
 
 
 class App(BaseHTTPRequestHandler):
@@ -188,28 +206,24 @@ class App(BaseHTTPRequestHandler):
         if not self.local():
             return self.send("Forbidden", code=403)
         if self.path == "/status":
-            with _STATE_LOCK:
-                payload = json.dumps(state)
-            return self.send(payload, "application/json")
-        self.send(PAGE, "text/html")
+            return self.send(get_state_json(), "application/json")
+        self.send("ZipGrab API running", "text/plain")
 
     def do_POST(self):
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if not self.local() or ctype != "application/json":
             return self.send("Forbidden", code=403)
         length = int(self.headers.get("Content-Length") or 0)
-        urls = json.loads(self.rfile.read(length))
-        urls = [x for x in urls if isinstance(x, str) and x.startswith(("https://", "http://"))]
-        with _STATE_LOCK:
-            if not urls or state["busy"]:
-                return self.send("Paste at least one link, or wait for the current zip.", code=400)
-            state.update(busy=True, pct=0, log=[], simple="Starting", saved=False)
-        if BRIDGE is not None:
-            try:
-                BRIDGE.setDownloadBusy(True, "Starting…")
-            except Exception:
-                pass
-        threading.Thread(target=download, args=(urls,), daemon=True).start()
+        payload = json.loads(self.rfile.read(length))
+        if isinstance(payload, dict):
+            urls = payload.get("urls", [])
+            cf = payload.get("concurrent_fragments", 4)
+        else:
+            urls = payload
+            cf = 4
+        err = start_download_json(json.dumps(urls), cf)
+        if err:
+            return self.send(err, code=400)
         self.send("ok")
 
     def log_message(self, *args):
@@ -222,34 +236,16 @@ class ReuseThreadingHTTPServer(ThreadingHTTPServer):
 
 
 def start_server(bridge=None):
-    global BRIDGE, OUT, SERVER_PORT, _SERVER
+    global SERVER_PORT, _SERVER
     with _SERVER_LOCK:
         if _SERVER is not None:
             return SERVER_PORT
-
-        BRIDGE = bridge
-        if bridge is not None:
-            tmp_dir = str(bridge.getTempDir())
-            cache_dir = str(bridge.getCacheDir())
-            staging_dir = str(bridge.getStagingDir())
-            os.environ["TMPDIR"] = tmp_dir
-            os.environ["XDG_CACHE_HOME"] = cache_dir
-            tempfile.tempdir = tmp_dir
-            OUT = Path(staging_dir)
-
+        configure(bridge)
         try:
             _SERVER = ReuseThreadingHTTPServer(("127.0.0.1", 8000), App)
         except OSError:
             _SERVER = ReuseThreadingHTTPServer(("127.0.0.1", 0), App)
         SERVER_PORT = _SERVER.server_address[1]
-
         t = threading.Thread(target=_SERVER.serve_forever, name="ZipGrab-HTTP", daemon=True)
         t.start()
         return SERVER_PORT
-
-
-if __name__ == "__main__":
-    p = start_server(None)
-    print(f"Open http://127.0.0.1:{p}")
-    while True:
-        time.sleep(3600)
